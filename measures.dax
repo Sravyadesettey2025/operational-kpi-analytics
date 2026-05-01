@@ -1,0 +1,306 @@
+// ============================================================
+// Power BI DAX Measures Library
+// Author: Sravya Desettey | Portfolio Project
+// Description: All DAX measures used in the Operational KPI
+//              Analytics Dashboard. Organized by report page.
+// ============================================================
+// HOW TO USE: In Power BI Desktop, open the DAX editor and
+// create each measure in the appropriate table.
+// ============================================================
+
+
+// ─────────────────────────────────────────
+// BASE MEASURES — Core Aggregations
+// Table: FactOperations
+// ─────────────────────────────────────────
+
+Total Actual Output =
+SUM(FactOperations[ActualOutput])
+
+Total Target Output =
+SUM(FactOperations[TargetOutput])
+
+Total Downtime Hours =
+SUM(FactOperations[DowntimeHours])
+
+Total Planned Downtime =
+SUM(FactOperations[PlannedDowntime])
+
+Total Operating Cost =
+SUM(FactOperations[OperatingCost])
+
+Avg Utilization Rate =
+AVERAGE(FactOperations[UtilizationRate])
+
+
+// ─────────────────────────────────────────
+// PAGE 1: EXECUTIVE SUMMARY MEASURES
+// ─────────────────────────────────────────
+
+// Production achievement against target
+Production Achievement % =
+DIVIDE(
+    [Total Actual Output],
+    [Total Target Output],
+    0
+) * 100
+
+// Variance in units (positive = over target)
+Production Variance Units =
+[Total Actual Output] - [Total Target Output]
+
+// Variance as a percentage
+Production Variance % =
+DIVIDE(
+    [Production Variance Units],
+    [Total Target Output],
+    0
+) * 100
+
+// Dynamic title for the main KPI card
+Output Achievement Label =
+VAR Pct = [Production Achievement %]
+RETURN
+    IF(
+        Pct >= 95,
+        "On Track ✓",
+        IF(Pct >= 85, "At Risk !", "Below Target ✗")
+    )
+
+// Period-over-period comparison (requires DimDate relationships)
+Production MoM Change % =
+VAR CurrentMonth =
+    CALCULATE(
+        [Total Actual Output],
+        DATESMTD(DimDate[FullDate])
+    )
+VAR PreviousMonth =
+    CALCULATE(
+        [Total Actual Output],
+        PREVIOUSMONTH(DimDate[FullDate])
+    )
+RETURN
+    DIVIDE(CurrentMonth - PreviousMonth, PreviousMonth, 0) * 100
+
+// Year-to-date production
+Production YTD =
+CALCULATE(
+    [Total Actual Output],
+    DATESYTD(DimDate[FullDate])
+)
+
+// Same period last year
+Production SPLY =
+CALCULATE(
+    [Total Actual Output],
+    SAMEPERIODLASTYEAR(DimDate[FullDate])
+)
+
+// YoY growth
+Production YoY Growth % =
+DIVIDE(
+    [Production YTD] - [Production SPLY],
+    [Production SPLY],
+    0
+) * 100
+
+
+// ─────────────────────────────────────────
+// PAGE 2: EQUIPMENT HEALTH MEASURES
+// ─────────────────────────────────────────
+
+// Unplanned downtime as % of total available hours
+Unplanned Downtime % =
+DIVIDE(
+    [Total Downtime Hours],
+    COUNTROWS(FactOperations) * 8,   -- 8 hours per shift record
+    0
+) * 100
+
+// Availability rate (complement of downtime %)
+Equipment Availability % =
+100 - [Unplanned Downtime %]
+
+// Total downtime (planned + unplanned)
+Total All Downtime =
+[Total Downtime Hours] + [Total Planned Downtime]
+
+// MTBF approximation (hours between failures)
+// Requires FactIncidents to be linked
+MTBF Hours =
+VAR OperatingHours =
+    CALCULATE(
+        (COUNTROWS(FactOperations) * 8) - [Total Downtime Hours]
+    )
+VAR FailureCount =
+    CALCULATE(
+        COUNTROWS(FactIncidents),
+        FactIncidents[IncidentType] = "Equipment Failure"
+    )
+RETURN
+    DIVIDE(OperatingHours, FailureCount, 0)
+
+// Maintenance compliance — planned vs actuals
+Maintenance Compliance % =
+VAR PlannedDT = [Total Planned Downtime]
+VAR ActualUnplannedDT = [Total Downtime Hours]
+RETURN
+    IF(
+        ActualUnplannedDT = 0,
+        100,
+        DIVIDE(PlannedDT, PlannedDT + ActualUnplannedDT, 0) * 100
+    )
+
+
+// ─────────────────────────────────────────
+// PAGE 3: INCIDENT & MAINTENANCE TRACKER
+// ─────────────────────────────────────────
+
+// Table: FactIncidents
+
+Total Incidents =
+COUNTROWS(FactIncidents)
+
+Open Incidents =
+CALCULATE(
+    COUNTROWS(FactIncidents),
+    FactIncidents[Status] = "Open"
+)
+
+Resolved Incidents =
+CALCULATE(
+    COUNTROWS(FactIncidents),
+    FactIncidents[Status] = "Resolved"
+)
+
+Critical Incidents =
+CALCULATE(
+    COUNTROWS(FactIncidents),
+    DimPriority[PriorityName] = "Critical"
+)
+
+// SLA compliance rate
+SLA Compliance Rate % =
+DIVIDE(
+    CALCULATE(
+        COUNTROWS(FactIncidents),
+        FactIncidents[ResolvedWithinSLA] = TRUE()
+    ),
+    CALCULATE(
+        COUNTROWS(FactIncidents),
+        FactIncidents[Status] = "Resolved"
+    ),
+    0
+) * 100
+
+// SLA breach count
+SLA Breach Count =
+CALCULATE(
+    COUNTROWS(FactIncidents),
+    FactIncidents[ResolvedWithinSLA] = FALSE(),
+    FactIncidents[Status] = "Resolved"
+)
+
+// Average resolution time in hours
+Avg Resolution Hours =
+AVERAGEX(
+    FILTER(
+        FactIncidents,
+        FactIncidents[Status] = "Resolved"
+            && NOT ISBLANK(FactIncidents[ResolvedAt])
+    ),
+    DATEDIFF(
+        FactIncidents[OpenedAt],
+        FactIncidents[ResolvedAt],
+        HOUR
+    )
+)
+
+// Month-over-month incident change
+Incidents MoM Change =
+VAR Current =
+    CALCULATE(
+        [Total Incidents],
+        DATESMTD(DimDate[FullDate])
+    )
+VAR Previous =
+    CALCULATE(
+        [Total Incidents],
+        PREVIOUSMONTH(DimDate[FullDate])
+    )
+RETURN Current - Previous
+
+
+// ─────────────────────────────────────────
+// PAGE 4: OPERATIONAL EFFICIENCY MEASURES
+// ─────────────────────────────────────────
+
+// Cost per unit of output
+Cost Per Unit =
+DIVIDE(
+    [Total Operating Cost],
+    [Total Actual Output],
+    0
+)
+
+// Efficiency ratio (higher = better)
+Operational Efficiency Index =
+DIVIDE(
+    [Total Actual Output] * [Avg Utilization Rate],
+    [Total Operating Cost] / 1000,   -- Normalize cost to thousands
+    0
+)
+
+// Best performing unit (for callout card)
+Best Unit by Output =
+CALCULATE(
+    SELECTEDVALUE(DimUnit[UnitName], "Multiple"),
+    TOPN(
+        1,
+        ALLSELECTED(DimUnit),
+        [Total Actual Output],
+        DESC
+    )
+)
+
+// Worst performing unit (for alert card)
+Worst Unit by Downtime =
+CALCULATE(
+    SELECTEDVALUE(DimUnit[UnitName], "Multiple"),
+    TOPN(
+        1,
+        ALLSELECTED(DimUnit),
+        [Total Downtime Hours],
+        DESC
+    )
+)
+
+// Running total for cumulative output chart
+Cumulative Output =
+CALCULATE(
+    [Total Actual Output],
+    FILTER(
+        ALLSELECTED(DimDate),
+        DimDate[FullDate] <= MAX(DimDate[FullDate])
+    )
+)
+
+
+// ─────────────────────────────────────────
+// UTILITY MEASURES — Formatting & Display
+// ─────────────────────────────────────────
+
+// Dynamic subtitle for filtered view
+Selected Region Label =
+IF(
+    ISFILTERED(DimUnit[Region]),
+    "Region: " & SELECTEDVALUE(DimUnit[Region], "Multiple"),
+    "All Regions"
+)
+
+// Report last refreshed (requires a parameter or calculated column)
+Last Refresh Label =
+"Data as of: " & FORMAT(TODAY(), "DD MMM YYYY")
+
+// Blank measure for spacing in tooltips
+_Spacer = BLANK()

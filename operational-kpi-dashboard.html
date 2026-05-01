@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operational KPI Analytics Dashboard — Sravya Desettey</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#080f18;padding:20px}
+  .db-shell{background:#0f1923;border-radius:10px;overflow:hidden;min-height:900px;max-width:1400px;margin:0 auto;border:1px solid #1e2d3d}
+  .db-header{background:#0f1923;border-bottom:1px solid #1e2d3d;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+  .db-header-left{display:flex;align-items:center;gap:12px}
+  .db-logo{width:32px;height:32px;background:#f0a500;border-radius:6px;display:flex;align-items:center;justify-content:center}
+  .db-logo svg{width:18px;height:18px}
+  .db-title{color:#e8edf2;font-size:15px;font-weight:600}
+  .db-subtitle{color:#5a7a96;font-size:11px;margin-top:2px}
+  .db-tabs{display:flex;gap:1px;background:#0a1018}
+  .db-tab{padding:10px 20px;font-size:12px;color:#5a7a96;cursor:pointer;border-bottom:2px solid transparent;background:#0f1923}
+  .db-tab.active{color:#f0a500;border-bottom-color:#f0a500}
+  .db-filters{background:#0d1820;border-bottom:1px solid #1e2d3d;padding:10px 20px;display:flex;align-items:center;gap:12px}
+  .filter-label{color:#5a7a96;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+  .filter-chip{background:#1a2b3c;border:1px solid #1e2d3d;border-radius:4px;padding:4px 12px;font-size:11px;color:#8ba8c0;cursor:pointer}
+  .filter-chip.active{border-color:#f0a500;color:#f0a500;background:#1e2309}
+  .db-content{padding:16px;background:#0d1820;display:grid;gap:14px}
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  .kpi-card{background:#0f1923;border:1px solid #1e2d3d;border-radius:8px;padding:14px}
+  .kpi-label{font-size:10px;color:#5a7a96;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+  .kpi-value{font-size:22px;font-weight:600;color:#e8edf2;line-height:1}
+  .kpi-delta{font-size:10px;margin-top:6px;display:flex;align-items:center;gap:3px}
+  .kpi-delta.up{color:#27a96b}
+  .kpi-delta.down{color:#d84040}
+  .kpi-bar{height:3px;background:#1e2d3d;border-radius:2px;margin-top:10px;overflow:hidden}
+  .kpi-bar-fill{height:100%;border-radius:2px;background:#f0a500}
+  .chart-row{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+  .chart-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .chart-card{background:#0f1923;border:1px solid #1e2d3d;border-radius:8px;padding:16px}
+  .chart-title{font-size:12px;color:#8ba8c0;font-weight:500;margin-bottom:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:10px;color:#5a7a96}
+  .legend-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+  .table-card{background:#0f1923;border:1px solid #1e2d3d;border-radius:8px;padding:16px}
+  .tbl{width:100%;border-collapse:collapse;font-size:11px}
+  .tbl th{color:#3d5a72;font-weight:500;text-align:left;padding:6px 10px;border-bottom:1px solid #1e2d3d}
+  .tbl td{color:#8ba8c0;padding:7px 10px;border-bottom:1px solid #111d28}
+  .tbl tr:last-child td{border-bottom:none}
+  .tbl td:first-child{color:#c4d8e8}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:9px;font-weight:600}
+  .badge-green{background:#0a2e1c;color:#27a96b}
+  .badge-amber{background:#2a1e06;color:#f0a500}
+  .badge-red{background:#2a0a0a;color:#d84040}
+  .progress-bar{height:6px;background:#1e2d3d;border-radius:3px;overflow:hidden;min-width:70px}
+  .pb-fill{height:100%;border-radius:3px}
+  .sla-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #111d28}
+  .sla-row:last-child{border-bottom:none}
+  .sla-label{font-size:11px;color:#8ba8c0;width:100px;flex-shrink:0}
+  .sla-pct{font-size:11px;font-weight:600;min-width:38px;text-align:right}
+  .footer{text-align:center;padding:16px;color:#3d5a72;font-size:11px;border-top:1px solid #1e2d3d;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="db-shell">
+  <div class="db-header">
+    <div class="db-header-left">
+      <div class="db-logo">
+        <svg viewBox="0 0 16 16" fill="white"><rect x="1" y="8" width="3" height="7" rx="1"/><rect x="6" y="5" width="3" height="10" rx="1"/><rect x="11" y="1" width="3" height="14" rx="1"/></svg>
+      </div>
+      <div>
+        <div class="db-title">Operational KPI Analytics Dashboard</div>
+        <div class="db-subtitle">Energy Operations — Multi-Unit Performance Monitor &nbsp;|&nbsp; Portfolio Project by Sravya Desettey</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="background:#0a2e1c;border:1px solid #1a5c38;border-radius:4px;padding:4px 12px;font-size:10px;color:#27a96b">● Live</div>
+      <div style="font-size:10px;color:#3d5a72">Data range: Jan 2023 — Dec 2024</div>
+    </div>
+  </div>
+
+  <div class="db-tabs">
+    <div class="db-tab active">Executive summary</div>
+    <div class="db-tab">Equipment health</div>
+    <div class="db-tab">Incident tracker</div>
+    <div class="db-tab">Efficiency analysis</div>
+  </div>
+
+  <div class="db-filters">
+    <span class="filter-label">Filters:</span>
+    <div class="filter-chip active">2024</div>
+    <div class="filter-chip">All regions</div>
+    <div class="filter-chip">All unit types</div>
+    <div class="filter-chip">All shifts</div>
+    <div style="margin-left:auto;font-size:10px;color:#3d5a72">12 units selected &nbsp;|&nbsp; 366 days</div>
+  </div>
+
+  <div class="db-content">
+
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">Total production output</div>
+        <div class="kpi-value">483.2M</div>
+        <div class="kpi-delta up">▲ 4.8% vs 2023</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:94%"></div></div>
+        <div style="font-size:9px;color:#3d5a72;margin-top:4px">94% of annual target</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg utilization rate</div>
+        <div class="kpi-value" style="color:#27a96b">93.7%</div>
+        <div class="kpi-delta up">▲ 1.2% vs 2023</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:93.7%;background:#27a96b"></div></div>
+        <div style="font-size:9px;color:#3d5a72;margin-top:4px">Target: 92%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Unplanned downtime hrs</div>
+        <div class="kpi-value" style="color:#f0a500">2,841</div>
+        <div class="kpi-delta up">▼ 12.3% vs 2023</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:67%;background:#f0a500"></div></div>
+        <div style="font-size:9px;color:#3d5a72;margin-top:4px">Improved year-on-year</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">SLA compliance rate</div>
+        <div class="kpi-value" style="color:#27a96b">96.4%</div>
+        <div class="kpi-delta up">▲ 2.1% vs 2023</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:96.4%;background:#27a96b"></div></div>
+        <div style="font-size:9px;color:#3d5a72;margin-top:4px">Target: 95%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Operating cost (SAR M)</div>
+        <div class="kpi-value">1,247</div>
+        <div class="kpi-delta down">▲ 3.1% vs 2023</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:81%;background:#378ADD"></div></div>
+        <div style="font-size:9px;color:#3d5a72;margin-top:4px">Within budget</div>
+      </div>
+    </div>
+
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-title">Monthly production output vs target (2024)</div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f0a500"></div>Actual output (M barrels)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Monthly target</div>
+        </div>
+        <div style="position:relative;width:100%;height:210px">
+          <canvas id="lineChart" role="img" aria-label="Line chart of monthly production output vs target for 2024">Monthly production vs target 2024.</canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Output by region (2024)</div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#f0a500"></div>Eastern 38%</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Central 33%</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#27a96b"></div>Western 16%</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9F6FCD"></div>Northern 10%</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>Southern 3%</div>
+        </div>
+        <div style="position:relative;width:100%;height:210px">
+          <canvas id="donutChart" role="img" aria-label="Donut chart of output by region">Eastern 38%, Central 33%, Western 16%, Northern 10%, Southern 3%.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-row">
+      <div class="table-card">
+        <div class="chart-title">Unit performance summary</div>
+        <table class="tbl">
+          <thead><tr><th>Unit name</th><th>Region</th><th>Achievement</th><th>Utilization</th><th>Downtime hrs</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Ras Tanura Export Unit</td><td style="color:#5a7a96">Eastern</td><td>97.5%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:97%;background:#27a96b"></div></div>97%</div></td><td>48</td><td><span class="badge badge-green">On track</span></td></tr>
+            <tr><td>Jubail Processing Plant</td><td style="color:#5a7a96">Northern</td><td>96.1%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:96%;background:#27a96b"></div></div>96%</div></td><td>62</td><td><span class="badge badge-green">On track</span></td></tr>
+            <tr><td>Abqaiq Processing Plant</td><td style="color:#5a7a96">Central</td><td>95.3%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:95%;background:#27a96b"></div></div>95%</div></td><td>71</td><td><span class="badge badge-green">On track</span></td></tr>
+            <tr><td>Khurais Production Field</td><td style="color:#5a7a96">Central</td><td>94.8%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:94%;background:#27a96b"></div></div>94%</div></td><td>84</td><td><span class="badge badge-green">On track</span></td></tr>
+            <tr><td>Al-Safa Refinery Unit A</td><td style="color:#5a7a96">Eastern</td><td>92.1%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:92%;background:#f0a500"></div></div>92%</div></td><td>148</td><td><span class="badge badge-amber">At risk</span></td></tr>
+            <tr><td>Dhahran Pipeline Stn 1</td><td style="color:#5a7a96">Central</td><td>91.4%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:91%;background:#f0a500"></div></div>91%</div></td><td>163</td><td><span class="badge badge-amber">At risk</span></td></tr>
+            <tr><td>Yanbu Terminal</td><td style="color:#5a7a96">Western</td><td>88.0%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:88%;background:#f0a500"></div></div>88%</div></td><td>219</td><td><span class="badge badge-amber">At risk</span></td></tr>
+            <tr><td>Shaybah Remote Unit</td><td style="color:#5a7a96">Southern</td><td>79.2%</td><td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="pb-fill" style="width:79%;background:#d84040"></div></div>79%</div></td><td>412</td><td><span class="badge badge-red">Below target</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">SLA compliance by priority</div>
+        <div style="margin-top:8px">
+          <div class="sla-row"><div class="sla-label">Critical (P1)</div><div style="flex:1"><div class="progress-bar" style="height:8px"><div class="pb-fill" style="width:98%;background:#27a96b"></div></div></div><div class="sla-pct" style="color:#27a96b">98%</div></div>
+          <div class="sla-row"><div class="sla-label">High (P2)</div><div style="flex:1"><div class="progress-bar" style="height:8px"><div class="pb-fill" style="width:96%;background:#27a96b"></div></div></div><div class="sla-pct" style="color:#27a96b">96%</div></div>
+          <div class="sla-row"><div class="sla-label">Medium (P3)</div><div style="flex:1"><div class="progress-bar" style="height:8px"><div class="pb-fill" style="width:94%;background:#27a96b"></div></div></div><div class="sla-pct" style="color:#27a96b">94%</div></div>
+          <div class="sla-row"><div class="sla-label">Low (P4)</div><div style="flex:1"><div class="progress-bar" style="height:8px"><div class="pb-fill" style="width:88%;background:#f0a500"></div></div></div><div class="sla-pct" style="color:#f0a500">88%</div></div>
+        </div>
+        <div style="margin-top:16px;border-top:1px solid #1e2d3d;padding-top:14px">
+          <div class="chart-title">Incidents by type (2024)</div>
+          <div style="position:relative;width:100%;height:140px">
+            <canvas id="barChart" role="img" aria-label="Horizontal bar chart of incidents by type">Equipment Failure 42, Process Deviation 28, Safety 18, Instrumentation 8.</canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-row-3">
+      <div class="chart-card">
+        <div class="chart-title">Quarterly output achievement (%)</div>
+        <div style="position:relative;width:100%;height:150px">
+          <canvas id="qtrChart" role="img" aria-label="Bar chart of quarterly achievement">Q1 92%, Q2 94%, Q3 96%, Q4 95%.</canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Downtime trend (hours / month)</div>
+        <div style="position:relative;width:100%;height:150px">
+          <canvas id="downtimeChart" role="img" aria-label="Line chart of monthly downtime hours in 2024">Downtime declining through 2024.</canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Avg utilization by shift (%)</div>
+        <div style="position:relative;width:100%;height:150px">
+          <canvas id="shiftChart" role="img" aria-label="Horizontal bar comparing shift utilization">Morning 94.2%, Afternoon 93.8%, Night 91.1%.</canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    Portfolio project by Sravya Desettey &nbsp;|&nbsp; Power BI Data Analyst &nbsp;|&nbsp; Simulated data for demonstration purposes &nbsp;|&nbsp;
+    <a href="https://linkedin.com/in/sravya-desettey-613583276" style="color:#378ADD;text-decoration:none">LinkedIn</a>
+  </div>
+</div>
+
+<script>
+const gc='rgba(30,45,61,0.8)',tc='#3d5a72';
+const bOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0a1018',titleColor:'#8ba8c0',bodyColor:'#c4d8e8',borderColor:'#1e2d3d',borderWidth:1}},scales:{x:{grid:{color:gc},ticks:{color:tc,font:{size:10}}},y:{grid:{color:gc},ticks:{color:tc,font:{size:10}}}}};
+const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+new Chart(document.getElementById('lineChart'),{type:'line',data:{labels:mo,datasets:[{label:'Actual',data:[38.2,37.8,40.1,39.4,41.2,38.9,42.0,41.5,40.8,42.3,41.9,39.1],borderColor:'#f0a500',backgroundColor:'rgba(240,165,0,0.08)',borderWidth:2,pointRadius:3,pointBackgroundColor:'#f0a500',fill:true,tension:0.35},{label:'Target',data:[40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5],borderColor:'#378ADD',borderWidth:1.5,borderDash:[5,4],pointRadius:0,fill:false}]},options:{...bOpts,scales:{x:{grid:{color:gc},ticks:{color:tc,font:{size:10}}},y:{min:34,max:44,grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>v+'M'}}}}});
+
+new Chart(document.getElementById('donutChart'),{type:'doughnut',data:{labels:['Eastern','Central','Western','Northern','Southern'],datasets:[{data:[38,33,16,10,3],backgroundColor:['#f0a500','#378ADD','#27a96b','#9F6FCD','#D85A30'],borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#0a1018',titleColor:'#8ba8c0',bodyColor:'#c4d8e8',borderColor:'#1e2d3d',borderWidth:1,callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed}%`}}}}});
+
+new Chart(document.getElementById('barChart'),{type:'bar',data:{labels:['Equip. failure','Process dev.','Safety','Instrumentation'],datasets:[{data:[42,28,18,8],backgroundColor:['#D85A30','#378ADD','#f0a500','#27a96b'],borderRadius:4,borderWidth:0}]},options:{...bOpts,indexAxis:'y',scales:{x:{grid:{color:gc},ticks:{color:tc,font:{size:9}}},y:{grid:{display:false},ticks:{color:tc,font:{size:9}}}}}});
+
+new Chart(document.getElementById('qtrChart'),{type:'bar',data:{labels:['Q1','Q2','Q3','Q4'],datasets:[{data:[92,94,96,95],backgroundColor:['#f0a500','#f0a500','#27a96b','#f0a500'],borderRadius:4,borderWidth:0}]},options:{...bOpts,scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:10}}},y:{min:85,max:100,grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>v+'%'}}}}});
+
+new Chart(document.getElementById('downtimeChart'),{type:'line',data:{labels:mo,datasets:[{data:[310,290,265,280,258,241,248,230,215,220,195,189],borderColor:'#D85A30',backgroundColor:'rgba(216,90,48,0.08)',borderWidth:2,pointRadius:2,pointBackgroundColor:'#D85A30',fill:true,tension:0.4}]},options:{...bOpts}});
+
+new Chart(document.getElementById('shiftChart'),{type:'bar',data:{labels:['Morning','Afternoon','Night'],datasets:[{data:[94.2,93.8,91.1],backgroundColor:['#378ADD','#378ADD','#1a2b3c'],borderRadius:4,borderWidth:0}]},options:{...bOpts,indexAxis:'y',scales:{x:{min:85,max:100,grid:{color:gc},ticks:{color:tc,font:{size:9},callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:tc,font:{size:10}}}}}});
+</script>
+</body>
+</html>
